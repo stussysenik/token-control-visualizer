@@ -1,0 +1,64 @@
+<!-- Results fragment: HTMX swaps this into #results on each analysis -->
+<div id="results" class="results-container">
+
+    <!-- Summary bar -->
+    <div class="summary">
+        <span><strong>{{ prompt_tokens|length }}</strong> prompt tokens</span>
+        <span><strong>{{ output_tokens|length }}</strong> output tokens</span>
+        <span><strong>{{ total_connections }}</strong> connections</span>
+        <span class="connection-count exact">{{ counts.exact }} exact</span>
+        <span class="connection-count stem">{{ counts.stem }} stem</span>
+        <span class="connection-count fuzzy">{{ counts.fuzzy }} fuzzy</span>
+    </div>
+
+    <!-- Three-column layout: prompt tokens | SVG connections | output tokens -->
+    <div class="viz-container">
+
+        <!-- Left column: prompt tokens -->
+        <div class="token-column prompt-column">
+            <h3>Prompt Tokens</h3>
+            {% for token in prompt_tokens %}
+            <span class="token"
+                  data-side="prompt"
+                  data-idx="{{ loop.index0 }}"
+                  style="height: {{ token_height }}px; line-height: {{ token_height }}px;">{{ token }}</span>
+            {% endfor %}
+        </div>
+
+        <!-- Center: SVG overlay with bezier connection curves -->
+        <div class="svg-column" style="width: {{ svg_width }}px;">
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 width="{{ svg_width }}"
+                 height="{{ svg_height }}"
+                 viewBox="0 0 {{ svg_width }} {{ svg_height }}"
+                 class="connections-svg">
+                {% for p in paths %}
+                <path class="connection-path"
+                      d="{{ p.path }}"
+                      stroke="{{ p.color }}"
+                      stroke-opacity="{{ p.opacity }}"
+                      stroke-width="{{ p.width }}"
+                      fill="none"
+                      data-from="{{ p.from_idx }}"
+                      data-to="{{ p.to_idx }}"
+                      data-type="{{ p.type }}"
+                      data-score="{{ p.score }}">
+                    <title>{{ p.from_token|e }} → {{ p.to_token|e }} ({{ p.type }}, {{ "%.0f"|format(p.score * 100) }}%)</title>
+                </path>
+                {% endfor %}
+            </svg>
+        </div>
+
+        <!-- Right column: output tokens -->
+        <div class="token-column output-column">
+            <h3>Output Tokens</h3>
+            {% for token in output_tokens %}
+            <span class="token"
+                  data-side="output"
+                  data-idx="{{ loop.index0 }}"
+                  style="height: {{ token_height }}px; line-height: {{ token_height }}px;">{{ token }}</span>
+            {% endfor %}
+        </div>
+
+    </div>
+</div>

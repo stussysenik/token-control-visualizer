@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Token Influence Visualizer</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- HTMX: 14KB gzipped, handles form submission + DOM swap -->
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body>
+    <header>
+        <h1>Token Influence Visualizer</h1>
+        <p class="subtitle">See how input prompt tokens map to output tokens — exact, stem, and fuzzy matches</p>
+    </header>
+
+    <main>
+        <!-- Input form: HTMX posts to /analyze and swaps the results div -->
+        <form hx-post="/analyze"
+              hx-target="#results"
+              hx-swap="outerHTML"
+              hx-indicator="#spinner">
+            <div class="input-row">
+                <div class="input-group">
+                    <label for="prompt_text">Prompt (input to LLM)</label>
+                    <textarea id="prompt_text"
+                              name="prompt_text"
+                              rows="6"
+                              placeholder="Explain how photosynthesis works in plants"></textarea>
+                </div>
+                <div class="input-group">
+                    <label for="output_text">Output (LLM response)</label>
+                    <textarea id="output_text"
+                              name="output_text"
+                              rows="6"
+                              placeholder="Photosynthesis is the process by which plants convert sunlight into energy..."></textarea>
+                </div>
+            </div>
+            <button type="submit" class="analyze-btn">
+                Analyze Token Connections
+            </button>
+            <span id="spinner" class="htmx-indicator">Analyzing...</span>
+        </form>
+
+        <!-- Legend -->
+        <div class="legend">
+            <span class="legend-item">
+                <span class="legend-dot exact"></span> Exact match
+            </span>
+            <span class="legend-item">
+                <span class="legend-dot stem"></span> Stem/prefix
+            </span>
+            <span class="legend-item">
+                <span class="legend-dot fuzzy"></span> Fuzzy match
+            </span>
+        </div>
+
+        <!-- Results container: replaced by HTMX on each analysis -->
+        <div id="results" class="results-empty">
+            Submit prompt and output text to visualize token connections.
+        </div>
+    </main>
+
+    <script>
+    /*
+     * Hover interaction: pure vanilla JS, no libraries.
+     * Binds after each HTMX swap so new DOM elements get listeners.
+     * On hover: highlights the hovered token, its connections (SVG paths),
+     * and the connected tokens on the opposite side.
+     */
+    document.addEventListener("htmx:afterSwap", function() {
+        var tokens = document.querySelectorAll(".token");
+        var paths = document.querySelectorAll(".connection-path");
+
+        tokens.forEach(function(token) {
+            token.addEventListener("mouseenter", function() {
+                var side = this.dataset.side;
+                var idx = this.dataset.idx;
+
+                // Dim all tokens and paths first
+                document.querySelectorAll(".token").forEach(function(t) { t.classList.add("dimmed"); });
+                document.querySelectorAll(".connection-path").forEach(function(p) { p.classList.add("dimmed"); });
+
+                // Highlight this token
+                this.classList.remove("dimmed");
+                this.classList.add("highlighted");
+
+                // Find and highlight connected paths + opposite tokens
+                paths.forEach(function(p) {
+                    var match = (side === "prompt" && p.dataset.from === idx) ||
+                                (side === "output" && p.dataset.to === idx);
+                    if (match) {
+                        p.classList.remove("dimmed");
+                        p.classList.add("highlighted");
+                        // Highlight the connected token on the other side
+                        var otherSide = side === "prompt" ? "output" : "prompt";
+                        var otherIdx = side === "prompt" ? p.dataset.to : p.dataset.from;
+                        var other = document.querySelector('.token[data-side="' + otherSide + '"][data-idx="' + otherIdx + '"]');
+                        if (other) {
+                            other.classList.remove("dimmed");
+                            other.classList.add("highlighted");
+                        }
+                    }
+                });
+            });
+
+            token.addEventListener("mouseleave", function() {
+                // Reset all states
+                document.querySelectorAll(".token").forEach(function(t) {
+                    t.classList.remove("dimmed", "highlighted");
+                });
+                document.querySelectorAll(".connection-path").forEach(function(p) {
+                    p.classList.remove("dimmed", "highlighted");
+                });
+            });
+        });
+    });
+    </script>
+</body>
+</html>
